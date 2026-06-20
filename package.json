@@ -1,0 +1,26 @@
+{
+  "name": "postman-api-automation",
+  "version": "1.0.0",
+  "description": "API test automation with Postman collections and Newman CLI runner, CI/CD via GitHub Actions",
+  "scripts": {
+    "test": "node scripts/run-tests.js",
+    "test:staging": "node scripts/run-tests.js --env staging",
+    "test:production": "node scripts/run-tests.js --env production",
+    "test:auth": "node scripts/run-tests.js --folder \"Authentication\"",
+    "test:smoke": "node scripts/run-tests.js --folder \"Read\" --bail",
+    "test:write": "node scripts/run-tests.js --folder \"Write\"",
+    "test:bail": "node scripts/run-tests.js --bail",
+    "lint:collection": "npx ajv validate -s node_modules/postman-collection/lib/schema/v2.1.0/collection.json -d collections/*.collection.json"
+  },
+  "dependencies": {
+    "newman": "^6.1.0",
+    "newman-reporter-htmlextra": "^1.23.0"
+  },
+  "devDependencies": {
+    "ajv": "^8.12.0",
+    "ajv-cli": "^5.0.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

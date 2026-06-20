@@ -1,0 +1,428 @@
+{
+  "info": {
+    "_postman_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+    "name": "Users API — Full CRUD Suite",
+    "description": "Comprehensive API test collection for the Users service.\nCovers authentication, CRUD operations, schema validation, error handling, and performance SLAs.\n\nMaintained by: Awadhesh Jha (Senior QA Automation Engineer)\nTarget: https://reqres.in (public demo) — swap BASE_URL for your service.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "BASE_URL",   "value": "https://reqres.in",      "type": "string" },
+    { "key": "API_PREFIX", "value": "/api",                   "type": "string" },
+    { "key": "auth_token", "value": "",                       "type": "string" },
+    { "key": "created_user_id", "value": "",                  "type": "string" }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Global pre-request: log request details for debugging",
+          "console.log(`[PRE] ${pm.info.requestName} → ${pm.request.method} ${pm.request.url}`);"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "🔐 Authentication",
+      "item": [
+        {
+          "name": "POST Login — valid credentials",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test('Response time < 1000ms', () => {",
+                  "  pm.expect(pm.response.responseTime).to.be.below(1000);",
+                  "});",
+                  "",
+                  "pm.test('Response has token', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.property('token');",
+                  "  pm.expect(body.token).to.be.a('string').and.not.empty;",
+                  "  pm.collectionVariables.set('auth_token', body.token);",
+                  "  console.log('Token stored:', body.token.substring(0, 10) + '...');",
+                  "});",
+                  "",
+                  "pm.test('Content-Type is application/json', () => {",
+                  "  pm.response.to.have.header('Content-Type', /application\\/json/);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"eve.holt@reqres.in\",\n  \"password\": \"cityslicka\"\n}"
+            },
+            "url": "{{BASE_URL}}{{API_PREFIX}}/login"
+          }
+        },
+        {
+          "name": "POST Login — missing password returns 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "",
+                  "pm.test('Error message is present', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.property('error');",
+                  "  pm.expect(body.error).to.match(/missing password/i);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"eve.holt@reqres.in\"\n}"
+            },
+            "url": "{{BASE_URL}}{{API_PREFIX}}/login"
+          }
+        },
+        {
+          "name": "POST Register — successful",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test('Response has id and token', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.all.keys('id', 'token');",
+                  "  pm.expect(body.id).to.be.a('number');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"eve.holt@reqres.in\",\n  \"password\": \"pistol\"\n}"
+            },
+            "url": "{{BASE_URL}}{{API_PREFIX}}/register"
+          }
+        }
+      ]
+    },
+    {
+      "name": "👤 Users — Read",
+      "item": [
+        {
+          "name": "GET /users — paginated list",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test('Response time < 1500ms', () => {",
+                  "  pm.expect(pm.response.responseTime).to.be.below(1500);",
+                  "});",
+                  "",
+                  "pm.test('Pagination schema is valid', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.all.keys('page', 'per_page', 'total', 'total_pages', 'data', 'support');",
+                  "  pm.expect(body.page).to.equal(1);",
+                  "  pm.expect(body.per_page).to.be.a('number').and.greaterThan(0);",
+                  "  pm.expect(body.total).to.be.a('number');",
+                  "  pm.expect(body.total_pages).to.be.a('number');",
+                  "});",
+                  "",
+                  "pm.test('Data array is non-empty and items have required fields', () => {",
+                  "  const { data } = pm.response.json();",
+                  "  pm.expect(data).to.be.an('array').and.have.length.greaterThan(0);",
+                  "  data.forEach(user => {",
+                  "    pm.expect(user).to.include.all.keys('id', 'email', 'first_name', 'last_name', 'avatar');",
+                  "    pm.expect(user.email).to.match(/^[^@]+@[^@]+\\.[^@]+$/);",
+                  "    pm.expect(user.id).to.be.a('number');",
+                  "  });",
+                  "});",
+                  "",
+                  "pm.test('Content-Type header is application/json', () => {",
+                  "  pm.response.to.have.header('Content-Type', /application\\/json/);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{BASE_URL}}{{API_PREFIX}}/users?page=1",
+              "query": [{ "key": "page", "value": "1" }],
+              "host": ["{{BASE_URL}}{{API_PREFIX}}/users"]
+            }
+          }
+        },
+        {
+          "name": "GET /users/:id — single user",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test('User data matches requested id', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.data.id).to.equal(2);",
+                  "  pm.expect(body.data).to.include.all.keys('id', 'email', 'first_name', 'last_name', 'avatar');",
+                  "});",
+                  "",
+                  "pm.test('Support field is present', () => {",
+                  "  pm.expect(pm.response.json()).to.have.property('support');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{BASE_URL}}{{API_PREFIX}}/users/2"
+          }
+        },
+        {
+          "name": "GET /users/:id — not found returns 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Body is empty object', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(Object.keys(body)).to.have.length(0);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{BASE_URL}}{{API_PREFIX}}/users/9999"
+          }
+        },
+        {
+          "name": "GET /users — page 2",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Returns page 2', () => {",
+                  "  pm.expect(pm.response.json().page).to.equal(2);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{BASE_URL}}{{API_PREFIX}}/users?page=2"
+          }
+        }
+      ]
+    },
+    {
+      "name": "✏️ Users — Write",
+      "item": [
+        {
+          "name": "POST /users — create new user",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201 Created', () => pm.response.to.have.status(201));",
+                  "",
+                  "pm.test('Created user has all required fields', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.include.all.keys('id', 'name', 'job', 'createdAt');",
+                  "  pm.expect(body.name).to.equal('Awadhesh Jha');",
+                  "  pm.expect(body.job).to.equal('Senior QA Engineer');",
+                  "  pm.expect(body.id).to.not.be.empty;",
+                  "  pm.collectionVariables.set('created_user_id', body.id);",
+                  "});",
+                  "",
+                  "pm.test('createdAt is a valid ISO date', () => {",
+                  "  const { createdAt } = pm.response.json();",
+                  "  pm.expect(new Date(createdAt).getTime()).to.not.be.NaN;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Awadhesh Jha\",\n  \"job\": \"Senior QA Engineer\"\n}"
+            },
+            "url": "{{BASE_URL}}{{API_PREFIX}}/users"
+          }
+        },
+        {
+          "name": "PUT /users/:id — full update",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test('Updated fields are reflected', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.name).to.equal('Awadhesh Jha');",
+                  "  pm.expect(body.job).to.equal('Lead SDET');",
+                  "});",
+                  "",
+                  "pm.test('updatedAt is a valid ISO date', () => {",
+                  "  pm.expect(new Date(pm.response.json().updatedAt).getTime()).to.not.be.NaN;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Awadhesh Jha\",\n  \"job\": \"Lead SDET\"\n}"
+            },
+            "url": "{{BASE_URL}}{{API_PREFIX}}/users/2"
+          }
+        },
+        {
+          "name": "PATCH /users/:id — partial update",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Patched job is reflected', () => {",
+                  "  pm.expect(pm.response.json().job).to.equal('QA Architect');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"job\": \"QA Architect\"\n}"
+            },
+            "url": "{{BASE_URL}}{{API_PREFIX}}/users/2"
+          }
+        },
+        {
+          "name": "DELETE /users/:id — returns 204",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 204 No Content', () => pm.response.to.have.status(204));",
+                  "pm.test('Response body is empty', () => {",
+                  "  pm.expect(pm.response.text()).to.be.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "url": "{{BASE_URL}}{{API_PREFIX}}/users/2"
+          }
+        }
+      ]
+    },
+    {
+      "name": "📦 Resources",
+      "item": [
+        {
+          "name": "GET /unknown — list resources",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Resources have colour and pantone_value', () => {",
+                  "  const { data } = pm.response.json();",
+                  "  pm.expect(data).to.be.an('array').and.not.empty;",
+                  "  data.forEach(r => {",
+                  "    pm.expect(r).to.include.all.keys('id', 'name', 'year', 'color', 'pantone_value');",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{BASE_URL}}{{API_PREFIX}}/unknown"
+          }
+        },
+        {
+          "name": "GET /unknown/:id — single resource",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Resource id matches', () => {",
+                  "  pm.expect(pm.response.json().data.id).to.equal(2);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{BASE_URL}}{{API_PREFIX}}/unknown/2"
+          }
+        }
+      ]
+    }
+  ]
+}
